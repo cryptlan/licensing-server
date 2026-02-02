@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}{{ application.display_name }} - Cryptlan Licensing{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <a href="/" class="btn btn-outline-secondary mb-3">
+            <i class="bi bi-arrow-left"></i> Volver al Dashboard
+        </a>
+        <h2><i class="bi bi-app-indicator"></i> {{ application.display_name }}</h2>
+        <p class="text-muted">Versión: {{ application.version }}</p>
+    </div>
+</div>
+
+<!-- Estadísticas de la aplicación -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">Licencias Activas</h5>
+                <h2>{{ licenses|selectattr('status', 'equalto', 'active')|list|length }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">Pendientes</h5>
+                <h2>{{ licenses|selectattr('status', 'equalto', 'pending')|list|length }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-secondary">
+            <div class="card-body">
+                <h5 class="card-title">Desactivadas</h5>
+                <h2>{{ licenses|selectattr('status', 'equalto', 'disabled')|list|length }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="row mb-3">
+    <div class="col">
+        <div class="btn-group" role="group">
+            <button type="button" class="btn btn-outline-primary active" onclick="filterLicenses('all')">
+                Todas
+            </button>
+            <button type="button" class="btn btn-outline-success" onclick="filterLicenses('active')">
+                Activas
+            </button>
+            <button type="button" class="btn btn-outline-warning" onclick="filterLicenses('pending')">
+                Pendientes
+            </button>
+            <button type="button" class="btn btn-outline-secondary" onclick="filterLicenses('disabled')">
+                Desactivadas
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de licencias -->
+<div class="row">
+    <div class="col">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-list"></i> Licencias Registradas</h5>
+            </div>
+            <div class="card-body">
+                {% if licenses %}
+                <div class="table-responsive">
+                    <table class="table table-hover" id="licenses-table">
+                        <thead>
+                            <tr>
+                                <th>Estado</th>
+                                <th>Equipo</th>
+                                <th>Usuario</th>
+                                <th>Código</th>
+                                <th>Fecha Solicitud</th>
+                                <th>Fecha Activación</th>
+                                <th>Última Conexión</th>
+                                <th>IP</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for license in licenses %}
+                            <tr data-status="{{ license.status }}">
+                                <td>
+                                    {% if license.status == 'active' %}
+                                        <span class="badge bg-success">Activa</span>
+                                    {% elif license.status == 'pending' %}
+                                        <span class="badge bg-warning">Pendiente</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Desactivada</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ license.machine_name }}</td>
+                                <td>{{ license.username }}</td>
+                                <td><code>{{ license.activation_code }}</code></td>
+                                <td>{{ license.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                <td>
+                                    {% if license.activated_at %}
+                                        {{ license.activated_at.strftime('%d/%m/%Y %H:%M') }}
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if license.last_seen %}
+                                        {{ license.last_seen.strftime('%d/%m/%Y %H:%M') }}
+                                    {% else %}
+                                        <span class="text-muted">Nunca</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if license.ip_address %}
+                                        <small>{{ license.ip_address }}</small>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        {% if license.status == 'pending' %}
+                                        <button class="btn btn-success" onclick="activateLicense({{ license.id }})">
+                                            <i class="bi bi-check-circle"></i>
+                                        </button>
+                                        {% elif license.status == 'active' %}
+                                        <button class="btn btn-warning" onclick="deactivateLicense({{ license.id }})">
+                                            <i class="bi bi-x-circle"></i>
+                                        </button>
+                                        {% endif %}
+                                        <button class="btn btn-danger" onclick="deleteLicense({{ license.id }})">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> No hay licencias registradas para esta aplicación.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function filterLicenses(status) {
+    const rows = document.querySelectorAll('#licenses-table tbody tr');
+    const buttons = document.querySelectorAll('.btn-group button');
+    
+    // Actualizar botones activos
+    buttons.forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // Filtrar filas
+    rows.forEach(row => {
+        if (status === 'all' || row.dataset.status === status) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function activateLicense(licenseId) {
+    if (!confirm('¿Activar esta licencia?')) return;
+    
+    fetch(`/api/admin/activate/${licenseId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error al activar licencia');
+    });
+}
+
+function deactivateLicense(licenseId) {
+    if (!confirm('¿Desactivar esta licencia? El usuario no podrá usar la aplicación.')) return;
+    
+    fetch(`/api/admin/deactivate/${licenseId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error al desactivar licencia');
+    });
+}
+
+function deleteLicense(licenseId) {
+    if (!confirm('¿ELIMINAR permanentemente esta licencia? Esta acción no se puede deshacer.')) return;
+    
+    fetch(`/api/admin/delete/${licenseId}`, {
+        method: 'DELETE',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error al eliminar licencia');
+    });
+}
+</script>
+{% endblock %}

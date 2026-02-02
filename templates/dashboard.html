@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Cryptlan Licensing{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2><i class="bi bi-speedometer2"></i> Dashboard</h2>
+    </div>
+</div>
+
+<!-- Estadísticas generales -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-app"></i> Aplicaciones
+                </h5>
+                <h2>{{ stats.total_apps }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-check-circle"></i> Activas
+                </h5>
+                <h2>{{ stats.active_licenses }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-clock"></i> Pendientes
+                </h5>
+                <h2>{{ stats.pending_licenses }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-secondary">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-file-text"></i> Total Licencias
+                </h5>
+                <h2>{{ stats.total_licenses }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lista de aplicaciones -->
+<div class="row">
+    <div class="col">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-list-ul"></i> Aplicaciones Desplegadas</h5>
+            </div>
+            <div class="card-body">
+                {% if applications %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Aplicación</th>
+                                <th>Versión</th>
+                                <th class="text-center">Activas</th>
+                                <th class="text-center">Pendientes</th>
+                                <th class="text-center">Desactivadas</th>
+                                <th class="text-center">Total</th>
+                                <th class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for app in applications %}
+                            <tr>
+                                <td>
+                                    <strong>{{ app.name }}</strong>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">v{{ app.version }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-success">{{ app.active }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-warning">{{ app.pending }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-secondary">{{ app.disabled }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <strong>{{ app.total_licenses }}</strong>
+                                </td>
+                                <td class="text-center">
+                                    <a href="{{ url_for('app_detail', app_id=app.id) }}" class="btn btn-sm btn-primary">
+                                        <i class="bi bi-eye"></i> Ver Detalles
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> No hay aplicaciones registradas aún.
+                    Las aplicaciones se crean automáticamente cuando se recibe la primera solicitud de licencia.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Licencias pendientes de activación -->
+<div class="row mt-4">
+    <div class="col">
+        <div class="card border-warning">
+            <div class="card-header bg-warning text-dark">
+                <h5><i class="bi bi-exclamation-triangle"></i> Licencias Pendientes de Activación</h5>
+            </div>
+            <div class="card-body" id="pending-licenses-container">
+                <p class="text-center">Cargando...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Cargar licencias pendientes
+function loadPendingLicenses() {
+    fetch('/api/admin/licenses?status=pending')
+        .then(response => response.json())
+        .then(licenses => {
+            const container = document.getElementById('pending-licenses-container');
+            
+            if (licenses.length === 0) {
+                container.innerHTML = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> No hay licencias pendientes.</div>';
+                return;
+            }
+            
+            let html = '<div class="table-responsive"><table class="table table-striped"><thead><tr>';
+            html += '<th>Aplicación</th><th>Equipo</th><th>Usuario</th><th>Código</th><th>Fecha Solicitud</th><th>Acciones</th>';
+            html += '</tr></thead><tbody>';
+            
+            licenses.forEach(lic => {
+                const date = new Date(lic.created_at).toLocaleString('es-ES');
+                html += `<tr>
+                    <td><strong>${lic.app_name}</strong></td>
+                    <td>${lic.machine_name}</td>
+                    <td>${lic.username}</td>
+                    <td><code>${lic.activation_code}</code></td>
+                    <td>${date}</td>
+                    <td>
+                        <button class="btn btn-sm btn-success" onclick="activateLicense(${lic.id})">
+                            <i class="bi bi-check-circle"></i> Activar
+                        </button>
+                    </td>
+                </tr>`;
+            });
+            
+            html += '</tbody></table></div>';
+            container.innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('pending-licenses-container').innerHTML = 
+                '<div class="alert alert-danger">Error al cargar licencias pendientes</div>';
+        });
+}
+
+// Activar licencia
+function activateLicense(licenseId) {
+    if (!confirm('¿Activar esta licencia?')) return;
+    
+    fetch(`/api/admin/activate/${licenseId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Licencia activada correctamente');
+            loadPendingLicenses();
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error al activar licencia');
+    });
+}
+
+// Cargar al inicio
+document.addEventListener('DOMContentLoaded', loadPendingLicenses);
+
+// Recargar cada 30 segundos
+setInterval(loadPendingLicenses, 30000);
+</script>
+{% endblock %}
